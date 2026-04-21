@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Müşteri Kaybı Tahmini</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh; color: #e0e0e0;
+        }
+        .container { max-width: 900px; margin: 0 auto; padding: 30px 20px; }
+        h1 { text-align: center; font-size: 2em; margin-bottom: 10px; color: #00d4ff; }
+        .subtitle { text-align: center; color: #aaa; margin-bottom: 30px; }
+        .form-card {
+            background: rgba(255,255,255,0.05); border-radius: 16px;
+            padding: 30px; backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label {
+            font-size: 0.85em; color: #aaa; margin-bottom: 5px; font-weight: 600;
+        }
+        .form-group select, .form-group input {
+            padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15);
+            background: rgba(0,0,0,0.3); color: #fff; font-size: 0.95em; outline: none;
+        }
+        .form-group select:focus, .form-group input:focus {
+            border-color: #00d4ff; box-shadow: 0 0 0 2px rgba(0,212,255,0.2);
+        }
+        .btn-predict {
+            display: block; width: 100%; padding: 14px; margin-top: 25px;
+            background: linear-gradient(90deg, #00d4ff, #7b2ff7); color: #fff;
+            border: none; border-radius: 10px; font-size: 1.1em; font-weight: 700;
+            cursor: pointer; transition: all 0.3s ease; letter-spacing: 1px;
+        }
+        .btn-predict:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,212,255,0.3); }
+        .result-card {
+            margin-top: 25px; padding: 25px; border-radius: 12px; display: none;
+            text-align: center; animation: fadeIn 0.5s ease;
+        }
+        .result-card.churn { background: rgba(255,75,75,0.15); border: 1px solid #ff4b4b; }
+        .result-card.no-churn { background: rgba(0,255,136,0.15); border: 1px solid #00ff88; }
+        .result-icon { font-size: 3em; margin-bottom: 10px; }
+        .result-text { font-size: 1.3em; font-weight: 700; }
+        .result-prob { font-size: 1em; color: #aaa; margin-top: 8px; }
+        .result-model { font-size: 0.85em; color: #666; margin-top: 5px; }
+        .links { text-align: center; margin-top: 20px; }
+        .links a { color: #00d4ff; margin: 0 15px; text-decoration: none; }
+        .links a:hover { text-decoration: underline; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔮 Müşteri Kaybı Tahmini</h1>
+        <p class="subtitle">Telco müşteri bilgilerini girerek churn tahmini yapın</p>
+
+        <div class="form-card">
+            <form id="predictForm">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Cinsiyet</label>
+                        <select name="gender"><option value="Female">Kadın</option><option value="Male">Erkek</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Yaşlı Müşteri</label>
+                        <select name="SeniorCitizen"><option value="0">Hayır</option><option value="1">Evet</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Partner</label>
+                        <select name="Partner"><option value="Yes">Evet</option><option value="No">Hayır</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Bağımlı</label>
+                        <select name="Dependents"><option value="No">Hayır</option><option value="Yes">Evet</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Hizmet Süresi (ay)</label>
+                        <input type="number" name="tenure" value="12" min="0" max="72">
+                    </div>
+                    <div class="form-group">
+                        <label>Telefon Hizmeti</label>
+                        <select name="PhoneService"><option value="Yes">Evet</option><option value="No">Hayır</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Çoklu Hat</label>
+                        <select name="MultipleLines"><option value="No">Hayır</option><option value="Yes">Evet</option><option value="No phone service">Telefon yok</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>İnternet Servisi</label>
+                        <select name="InternetService"><option value="DSL">DSL</option><option value="Fiber optic">Fiber optik</option><option value="No">Yok</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Online Güvenlik</label>
+                        <select name="OnlineSecurity"><option value="No">Hayır</option><option value="Yes">Evet</option><option value="No internet service">İnternet yok</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Online Yedekleme</label>
+                        <select name="OnlineBackup"><option value="No">Hayır</option><option value="Yes">Evet</option><option value="No internet service">İnternet yok</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Cihaz Koruma</label>
+                        <select name="DeviceProtection"><option value="No">Hayır</option><option value="Yes">Evet</option><option value="No internet service">İnternet yok</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Teknik Destek</label>
+                        <select name="TechSupport"><option value="No">Hayır</option><option value="Yes">Evet</option><option value="No internet service">İnternet yok</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>TV Yayını</label>
+                        <select name="StreamingTV"><option value="No">Hayır</option><option value="Yes">Evet</option><option value="No internet service">İnternet yok</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Film Yayını</label>
+                        <select name="StreamingMovies"><option value="No">Hayır</option><option value="Yes">Evet</option><option value="No internet service">İnternet yok</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Sözleşme Tipi</label>
+                        <select name="Contract"><option value="Month-to-month">Aylık</option><option value="One year">1 Yıllık</option><option value="Two year">2 Yıllık</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Kağıtsız Fatura</label>
+                        <select name="PaperlessBilling"><option value="Yes">Evet</option><option value="No">Hayır</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Ödeme Yöntemi</label>
+                        <select name="PaymentMethod">
+                            <option value="Electronic check">Elektronik çek</option>
+                            <option value="Mailed check">Posta çeki</option>
+                            <option value="Bank transfer (automatic)">Banka transferi (otomatik)</option>
+                            <option value="Credit card (automatic)">Kredi kartı (otomatik)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Aylık Ücret ($)</label>
+                        <input type="number" name="MonthlyCharges" value="29.85" step="0.01" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Toplam Ücret ($)</label>
+                        <input type="number" name="TotalCharges" value="29.85" step="0.01" min="0">
+                    </div>
+                </div>
+                <button type="submit" class="btn-predict">🔍 Tahmin Et</button>
+            </form>
+
+            <div id="resultCard" class="result-card">
+                <div id="resultIcon" class="result-icon"></div>
+                <div id="resultText" class="result-text"></div>
+                <div id="resultProb" class="result-prob"></div>
+                <div id="resultModel" class="result-model"></div>
+            </div>
+        </div>
+
+        <div class="links">
+            <a href="/docs">📄 API Dokümantasyonu</a>
+            <a href="/health">💚 Sağlık Kontrolü</a>
+            <a href="/model-info">🤖 Model Bilgileri</a>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('predictForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const data = {};
+            new FormData(form).forEach((val, key) => {
+                data[key] = (key === 'SeniorCitizen' || key === 'tenure') ? parseInt(val)
+                    : (key === 'MonthlyCharges' || key === 'TotalCharges') ? parseFloat(val) : val;
+            });
+            try {
+                const res = await fetch('/predict', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                const card = document.getElementById('resultCard');
+                const isChurn = result.prediction === 'Yes';
+                card.className = 'result-card ' + (isChurn ? 'churn' : 'no-churn');
+                card.style.display = 'block';
+                document.getElementById('resultIcon').textContent = isChurn ? '⚠️' : '✅';
+                document.getElementById('resultText').textContent = isChurn
+                    ? 'Bu müşteri hizmeti BIRAKACAK' : 'Bu müşteri hizmette KALACAK';
+                document.getElementById('resultProb').textContent =
+                    'Ayrılma olasılığı: %' + (result.probability * 100).toFixed(1);
+                document.getElementById('resultModel').textContent =
+                    'Model: ' + result.model_used;
+            } catch (err) {
+                alert('Tahmin hatası: ' + err.message);
+            }
+        });
+    </script>
+</body>
+</html>
